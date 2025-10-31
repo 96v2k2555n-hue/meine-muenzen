@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meine Münzsammlung</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .smooth { transition: all .2s ease; }
+  </style>
+</head>
+<body class="min-h-screen bg-neutral-50 text-neutral-900">
+  <header class="sticky top-0 z-10 backdrop-blur bg-white/70 border-b border-neutral-200">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">Meine Münzen</h1>
+      <div class="flex items-center gap-3">
+        <a href="coins-template.csv" download class="smooth inline-flex items-center rounded-2xl px-4 py-2 border border-neutral-300 bg-white hover:bg-neutral-100 shadow-sm">CSV‑Vorlage</a>
+        <button id="importBtn" class="smooth inline-flex items-center rounded-2xl px-4 py-2 border border-neutral-300 bg-white hover:bg-neutral-100 shadow-sm">CSV importieren</button><button id="exportBtn" class="smooth inline-flex items-center rounded-2xl px-4 py-2 border border-neutral-300 bg-white hover:bg-neutral-100 shadow-sm">CSV exportieren</button>
+        <button id="addBtn" class="smooth inline-flex items-center rounded-2xl px-4 py-2 border border-neutral-300 bg-white hover:bg-neutral-100 shadow-sm">+ Neue Münze</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
+    <!-- Filters -->
+    <div class="mb-6 grid grid-cols-1 md:grid-cols-5 gap-3">
+      <select id="filterSeries" class="rounded-2xl border border-neutral-300 bg-white px-4 py-2 shadow-sm">
+        <option value="">Alle Serien</option>
+      </select>
+      <input id="filterMin" inputmode="decimal" placeholder="Mindestwert (€)" class="rounded-2xl border border-neutral-300 bg-white px-4 py-2 shadow-sm" />
+      <input id="filterMax" inputmode="decimal" placeholder="Höchstwert (€)" class="rounded-2xl border border-neutral-300 bg-white px-4 py-2 shadow-sm" />
+      <input id="filterText" placeholder="Suche nach Name…" class="rounded-2xl border border-neutral-300 bg-white px-4 py-2 shadow-sm" />
+      <button id="resetFilters" class="rounded-2xl border border-neutral-300 bg-white px-4 py-2 shadow-sm hover:bg-neutral-100">Zurücksetzen</button>
+    </div>
+
+    <!-- Grid -->
+    <div id="grid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </main>
+
+  <!-- Modal: Coin Form -->
+  <div id="modal" class="hidden fixed inset-0 z-20 grid place-items-center bg-black/40 p-4">
+    <div class="w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-neutral-200">
+      <div class="flex items-center justify-between p-4 border-b border-neutral-200">
+        <h2 id="modalTitle" class="text-xl font-semibold">Neue Münze anlegen</h2>
+        <button id="closeModal" class="rounded-full border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100" aria-label="Schließen">✕</button>
+      </div>
+      <form id="coinForm" class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label class="grid gap-1">
+          <span class="text-sm text-neutral-600">Name</span>
+          <div class="flex gap-2">
+  <input name="name" required class="flex-1 rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" />
+  <a id="searchImageLink" target="_blank" rel="noopener" class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm hover:bg-neutral-100">Bild suchen</a>
+</div>
+        </label>
+        <label class="grid gap-1">
+          <span class="text-sm text-neutral-600">Euro‑Wert</span>
+          <input name="euroValue" type="number" step="0.01" inputmode="decimal" required class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" />
+        </label>
+        <label class="grid gap-1">
+          <span class="text-sm text-neutral-600">Ausgabedatum</span>
+          <input name="issueDate" type="date" class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" />
+        </label>
+        <label class="grid gap-1">
+          <span class="text-sm text-neutral-600">Serie</span>
+          <input name="series" placeholder="z.B. Deutschland, Gedenkmünzen…" class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" />
+        </label>
+        <label class="grid gap-1 md:col-span-2"><span class="text-sm text-neutral-600">Bild</span><div class="grid grid-cols-1 md:grid-cols-2 gap-2">  <input name="image" type="file" accept="image/*" class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" />  <input name="imageUrlText" type="url" placeholder="https://… (Bild-URL einfügen oder hineinziehen)" class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" /></div><small class="text-neutral-500">Tipp: Zieh ein Bild in das URL-Feld, füge per ⌘V ein oder nutze „Bild suchen“ neben dem Namen.</small></label>
+        <label class="grid gap-1">
+          <span class="text-sm text-neutral-600">Menge</span>
+          <input name="quantity" type="number" min="0" value="1" class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" />
+        </label>
+        <div class="md:col-span-2 flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelBtn" class="rounded-2xl border border-neutral-300 bg-white px-4 py-2 shadow-sm hover:bg-neutral-100">Abbrechen</button>
+          <button type="submit" class="rounded-2xl border border-neutral-800 bg-neutral-900 text-white px-5 py-2 shadow-sm hover:opacity-90">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: CSV Import -->
+  <div id="importModal" class="hidden fixed inset-0 z-20 grid place-items-center bg-black/40 p-4">
+    <div class="w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-neutral-200">
+      <div class="flex items-center justify-between p-4 border-b border-neutral-200">
+        <h2 class="text-xl font-semibold">CSV importieren</h2>
+        <button id="closeImport" class="rounded-full border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100" aria-label="Schließen">✕</button>
+      </div>
+      <div class="p-4 grid gap-3">
+        <p class="text-sm text-neutral-700">
+          Wähle deine CSV-Datei. Akzeptierte Spaltennamen (Groß-/Kleinschreibung egal):<br>
+          <code class="text-xs">euroValue / Eurowert</code>, <code class="text-xs">name</code>, <code class="text-xs">issueDate / Ausgabedatum</code>, <code class="text-xs">series / Serie</code>, <code class="text-xs">imageUrl / Bild</code>, <code class="text-xs">quantity / Menge</code>.
+        </p>
+        <input id="csvFile" type="file" accept=".csv,text/csv" class="rounded-2xl border border-neutral-300 bg-white px-3 py-2 shadow-sm" />
+        <div class="flex items-center justify-end gap-2">
+          <button id="importCancel" class="rounded-2xl border border-neutral-300 bg-white px-4 py-2 shadow-sm hover:bg-neutral-100">Abbrechen</button>
+          <button id="importGo" class="rounded-2xl border border-neutral-800 bg-neutral-900 text-white px-5 py-2 shadow-sm hover:opacity-90">Import starten</button>
+        </div>
+        <div id="importStatus" class="text-sm text-neutral-600"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="max-w-6xl mx-auto px-4 py-10 text-center text-sm text-neutral-500">
+    © <span id="year"></span> Meine Münzen — Lokal gespeichert
+  </footer>
+
+  <script>
+  const $ = (sel) => document.querySelector(sel);
+  const grid = $("#grid");
+  const modal = $("#modal");
+  const modalTitle = $("#modalTitle");
+  const form = $("#coinForm");
+  const addBtn = $("#addBtn");
+  const closeModal = $("#closeModal");
+  const cancelBtn = $("#cancelBtn");
+  const filterSeries = $("#filterSeries");
+  const filterMin = $("#filterMin");
+  const filterMax = $("#filterMax");
+  const filterText = $("#filterText");
+  const resetFilters = $("#resetFilters");
+  const importBtn = $("#importBtn");
+  const importModal = $("#importModal");
+  const closeImport = $("#closeImport");
+  const importCancel = $("#importCancel");
+  const importGo = $("#importGo");
+  const csvFile = $("#csvFile");
+  const importStatus = $("#importStatus");
+
+  const state = {
+    coins: [],
+    editingId: null,
+  };
+
+  function saveToStorage() {
+    localStorage.setItem("coins", JSON.stringify(state.coins));
+  }
+  function loadFromStorage() {
+    const raw = localStorage.getItem("coins");
+    state.coins = raw ? JSON.parse(raw) : demoData();
+  }
+  function demoData() {
+    return [
+      { id: crypto.randomUUID(), euroValue: 2, name: "Europa – Römische Verträge", issueDate: "2007-03-25", series: "Gedenkmünzen", imageUrl: "", quantity: 1 },
+      { id: crypto.randomUUID(), euroValue: 10, name: "Deutschland – Brüder Grimm", issueDate: "2013-02-07", series: "Deutschland", imageUrl: "", quantity: 2 },
+    ];
+  }
+
+  function openModal(editCoin = null) {
+    modal.classList.remove("hidden");
+    form.reset();
+    state.editingId = null;
+    if (editCoin) {
+      modalTitle.textContent = "Münze bearbeiten";
+      state.editingId = editCoin.id;
+      form.elements.name.value = editCoin.name || "";
+      form.elements.euroValue.value = editCoin.euroValue || "";
+      form.elements.issueDate.value = editCoin.issueDate || "";
+      form.elements.series.value = editCoin.series || "";
+      form.elements.quantity.value = editCoin.quantity ?? 1;
+    } else {
+      modalTitle.textContent = "Neue Münze anlegen";
+      const today = new Date().toISOString().slice(0,10);
+      form.elements.issueDate.value = today;
+    }
+  }
+  function closeModalFn() {
+    modal.classList.add("hidden");
+    state.editingId = null;
+  }
+
+  async function fileToDataUrl(file) {
+    if (!file) return "";
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function uniqueSeries() {
+    return Array.from(new Set(state.coins.map(c => c.series).filter(Boolean))).sort();
+  }
+
+  function applyFilters(list) {
+    const series = filterSeries.value;
+    const min = parseFloat((filterMin.value || "").replace(",", "."));
+    const max = parseFloat((filterMax.value || "").replace(",", "."));
+    const text = (filterText.value || "").toLowerCase();
+
+    return list.filter(c => {
+      const bySeries = series ? c.series === series : true;
+      const byMin = !isNaN(min) ? Number(c.euroValue) >= min : true;
+      const byMax = !isNaN(max) ? Number(c.euroValue) <= max : true;
+      const byText = text ? (c.name || "").toLowerCase().includes(text) : true;
+      return bySeries && byMin && byMax && byText;
+    });
+  }
+
+  function renderFilters() {
+  const current = filterSeries.value;
+  const seriesList = uniqueSeries();
+  const opts = ["<option value=''>Alle Serien</option>"].concat(
+    seriesList.map(s => `<option value="${s}">${s}</option>`)
+  ).join("");
+  filterSeries.innerHTML = opts;
+  if (current && seriesList.includes(current)) filterSeries.value = current;
+}
+
+  function render() {
+    renderFilters();
+    const list = applyFilters(state.coins);
+    if (!list.length) {
+      grid.innerHTML = '<div class="text-neutral-500">Keine Münzen gefunden.</div>';
+      return;
+    }
+    grid.innerHTML = list.map(coin => `
+      <article class="group rounded-3xl border border-neutral-200 bg-white shadow-sm overflow-hidden hover:shadow-md smooth">
+        <div class="aspect-[5/3] overflow-hidden bg-neutral-100">
+          ${coin.imageUrl ? `<img src="${coin.imageUrl}" alt="${coin.name}" class="h-full w-full object-cover object-center group-hover:scale-105 smooth">` : `<div class="h-full w-full grid place-items-center text-neutral-400">Kein Bild</div>`}
+        </div>
+        <div class="p-4">
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-lg font-medium leading-tight">${coin.name}</h3>
+            <span class="shrink-0 rounded-full border border-neutral-200 px-3 py-1 text-sm bg-neutral-50">€ ${coin.euroValue}</span>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-neutral-600">
+            <span class="rounded-full bg-neutral-100 px-2 py-0.5">${coin.series || "-"}</span>
+            <span>Ausgabe: ${coin.issueDate ? new Date(coin.issueDate).toLocaleDateString() : "-"}</span>
+            <span>Menge: ${coin.quantity ?? 1}</span>
+          </div>
+          <div class="mt-4 flex items-center gap-2">
+            <button data-edit="${coin.id}" class="rounded-2xl border border-neutral-300 bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-neutral-100">Bearbeiten</button>
+            <button data-delete="${coin.id}" class="rounded-2xl border border-red-200 bg-white px-3 py-1.5 text-sm text-red-600 shadow-sm hover:bg-red-50">Löschen</button>
+          </div>
+        </div>
+      </article>
+    `).join("");
+
+    grid.querySelectorAll("[data-edit]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-edit");
+        const coin = state.coins.find(c => c.id === id);
+        openModal(coin);
+      });
+    });
+    grid.querySelectorAll("[data-delete]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-delete");
+        state.coins = state.coins.filter(c => c.id !== id);
+        saveToStorage();
+        render();
+      });
+    });
+  }
+
+  // CSV IMPORT UTILITIES
+  function detectDelimiter(line) {
+    // try ; , \t
+    const candidates = [";", ",", "\\t"];
+    let best = ",";
+    let bestCount = 0;
+    for (const c of candidates) {
+      const re = c === "\\t" ? /\t/g : new RegExp(c, "g");
+      const count = (line.match(re) || []).length;
+      if (count > bestCount) { bestCount = count; best = c; }
+    }
+    return best === "\\t" ? "\\t" : best;
+  }
+
+  function parseCSV(text) {
+    const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(l => l.trim().length);
+    if (!lines.length) return { headers: [], rows: [] };
+    const delim = detectDelimiter(lines[0]);
+    const D = delim === "\\t" ? "\\t" : delim;
+
+    function splitCSV(line) {
+      const out = [];
+      let cur = "";
+      let inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (!inQ && ((D === ";" && ch === ";") || (D === "," && ch === ",") || (D === "\\t" && ch === "\t"))) {
+          out.push(cur); cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur);
+      return out.map(v => v.trim());
+    }
+
+    const headers = splitCSV(lines[0]).map(h => h.trim());
+    const rows = lines.slice(1).map(line => splitCSV(line));
+    return { headers, rows };
+  }
+
+  function headerMap(headers) {
+    // Map various German/English header names to canonical keys
+    const map = {};
+    const norm = (s) => (s || "").toLowerCase().replace(/\s+/g, "").replace(/[._-]/g, "");
+    const known = {
+      eurovalue: "euroValue",
+      eurowert: "euroValue",
+      name: "name",
+      issuedate: "issueDate",
+      ausgabedatum: "issueDate",
+      series: "series",
+      serie: "series",
+      imageurl: "imageUrl",
+      bild: "imageUrl",
+      quantity: "quantity",
+      menge: "quantity",
+    };
+    headers.forEach((h, idx) => {
+      const k = known[norm(h)];
+      if (k) map[k] = idx;
+    });
+    return map;
+  }
+
+  function normalizeDate(s) {
+    if (!s) return "";
+    s = (""+s).trim();
+    // Accept YYYY-MM-DD, DD.MM.YYYY, DD/MM/YYYY
+    const iso = /^\d{4}-\d{2}-\d{2}$/;
+    if (iso.test(s)) return s;
+    const dmyDot = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
+    const dmySlash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+    let m;
+    if ((m = s.match(dmyDot)) || (m = s.match(dmySlash))) {
+      const dd = m[1].padStart(2,"0");
+      const mm = m[2].padStart(2,"0");
+      const yyyy = m[3];
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    // Try Date.parse fallback
+    const t = Date.parse(s);
+    if (!isNaN(t)) {
+      const d = new Date(t);
+      const mm = String(d.getMonth()+1).padStart(2,"0");
+      const dd = String(d.getDate()).padStart(2,"0");
+      return `${d.getFullYear()}-${mm}-${dd}`;
+    }
+    return "";
+  }
+
+  function toNumberEU(s) {
+    if (s === null || s === undefined) return 0;
+    s = String(s).trim();
+    // Convert 1.234,56 -> 1234.56
+    if (/[.,]/.test(s)) {
+      // Remove thousands separators
+      s = s.replace(/\./g, "").replace(/,/g, ".");
+    }
+    const n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  async function importCSVFile(file) {
+    const text = await file.text();
+    const { headers, rows } = parseCSV(text);
+    if (!headers.length) throw new Error("Keine Headerzeile gefunden.");
+    const map = headerMap(headers);
+    const required = ["euroValue", "name"];
+    const missing = required.filter(k => !(k in map));
+    if (missing.length) throw new Error("Fehlende Spalten: " + missing.join(", "));
+
+    const imported = [];
+    for (const r of rows) {
+      const get = (k) => {
+        const i = map[k];
+        return (i !== undefined && r[i] !== undefined) ? r[i] : "";
+      };
+      const euroValue = toNumberEU(get("euroValue"));
+      const name = String(get("name") || "");
+      const issueDate = normalizeDate(get("issueDate"));
+      const series = String(get("series") || "");
+      const imageUrl = String(get("imageUrl") || "");
+      const quantity = parseInt(String(get("quantity") || "1"), 10) || 1;
+      if (!name) continue;
+      imported.push({
+        id: crypto.randomUUID(),
+        euroValue, name, issueDate, series, imageUrl, quantity
+      });
+    }
+    // Merge: prepend imported items
+    state.coins = [...imported, ...state.coins];
+    saveToStorage();
+    render();
+    return imported.length;
+  }
+
+  // Events
+  addBtn.addEventListener("click", () => openModal());
+  $("#closeModal").addEventListener("click", closeModalFn);
+  cancelBtn.addEventListener("click", closeModalFn);
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeModalFn(); });
+
+  [filterSeries, filterMin, filterMax, filterText].forEach(el => el.addEventListener("input", render));
+  resetFilters.addEventListener("click", () => {
+    filterSeries.value = ""; filterMin.value = ""; filterMax.value = ""; filterText.value = "";
+    render();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const file = f.get("image");
+    const directUrl = String(f.get("imageUrlText") || "").trim();
+    const imageUrl = directUrl ? directUrl : await fileToDataUrl(file instanceof File ? file : null);
+    const data = {
+      euroValue: toNumberEU(f.get("euroValue")),
+      name: String(f.get("name") || ""),
+      issueDate: String(f.get("issueDate") || ""),
+      series: String(f.get("series") || ""),
+      imageUrl,
+      quantity: Number(f.get("quantity")) || 1,
+    };
+    if (state.editingId) {
+      state.coins = state.coins.map(c => c.id === state.editingId ? { ...data, id: c.id } : c);
+    } else {
+      state.coins = [{ id: crypto.randomUUID(), ...data }, ...state.coins];
+    }
+    saveToStorage();
+    closeModalFn();
+    render();
+  });
+
+  
+  // Enhance: update search link to Google Images based on name + series
+  const nameInput = form.elements.name;
+  const seriesInput = form.elements.series;
+  const searchLink = document.getElementById("searchImageLink");
+  function updateSearchLink() {
+    const parts = [
+      (nameInput.value || "").trim(),
+      seriesInput ? (seriesInput.value || "").trim() : ""
+    ].filter(Boolean);
+    parts.push("Münze");
+    const q = encodeURIComponent(parts.join(" "));
+    searchLink.href = "https://www.google.com/search?tbm=isch&q=" + q;
+  }
+  nameInput.addEventListener("input", updateSearchLink);
+  if (seriesInput) seriesInput.addEventListener("input", updateSearchLink);
+  updateSearchLink();
+
+  // Drag & drop and paste into imageUrlText
+  const imageUrlText = form.elements.imageUrlText;
+  imageUrlText.addEventListener("paste", (e) => {
+    const t = (e.clipboardData || window.clipboardData);
+    if (!t) return;
+    const items = t.items || [];
+    for (const it of items) {
+      if (it.kind === "file") {
+        const file = it.getAsFile();
+        if (file) {
+          fileToDataUrl(file).then((url) => { imageUrlText.value = url; });
+          e.preventDefault();
+          return;
+        }
+      }
+    }
+  });
+  imageUrlText.addEventListener("dragover", (e) => { e.preventDefault(); });
+  imageUrlText.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) fileToDataUrl(file).then((url) => { imageUrlText.value = url; });
+  });
+
+  // Export CSV
+  const exportBtn = document.getElementById("exportBtn");
+  function toCsvValue(v) {
+    const s = String(v).replace(/"/g, '""');
+    return '"' + s + '"';
+  }
+
+  // Import modal events
+  if (exportBtn) {
+  exportBtn.addEventListener("click", () => {
+    const headers = ["euroValue","name","issueDate","series","imageUrl","quantity"];
+    const rows = state.coins.map(c => [c.euroValue, c.name, c.issueDate, c.series, c.imageUrl || "", c.quantity || 1]);
+    const csv = [headers.join(";")].concat(rows.map(r => r.map(v => {
+      const s = String(v ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    }).join(";"))).join("\n");
+    const blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "coins-export.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  });
+}
+
+importBtn.addEventListener("click", () => {
+    importStatus.textContent = "";
+    csvFile.value = "";
+    importModal.classList.remove("hidden");
+  });
+  function closeImportFn(){ importModal.classList.add("hidden"); }
+  closeImport.addEventListener("click", closeImportFn);
+  importCancel.addEventListener("click", closeImportFn);
+  importModal.addEventListener("click", (e) => { if (e.target === importModal) closeImportFn(); });
+  importGo.addEventListener("click", async () => {
+    const file = csvFile.files && csvFile.files[0];
+    if (!file) { importStatus.textContent = "Bitte zuerst eine CSV-Datei auswählen."; return; }
+    importStatus.textContent = "Import läuft…";
+    try {
+      const count = await importCSVFile(file);
+      importStatus.textContent = `Fertig. ${count} Einträge importiert.`;
+      setTimeout(closeImportFn, 800);
+    } catch (err) {
+      importStatus.textContent = "Fehler: " + (err?.message || err);
+    }
+  });
+
+  // init
+  document.getElementById("year").textContent = new Date().getFullYear();
+  loadFromStorage();
+  render();
+  </script>
+</body>
+</html>
